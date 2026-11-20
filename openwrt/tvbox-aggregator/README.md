@@ -82,8 +82,9 @@ uci commit tvbox-aggregator
 #   dist/luci-app-tvbox-aggregator_2.0.0_all.ipk
 ```
 
-需要本机有 node/npm、ar、tar。脚本会先 `npm run build:node` 生成 bundle，再按 ipk 的
-`debian-binary + control.tar.gz + data.tar.gz` 结构打包，顺带把 bundle 存到 `openwrt/tvbox-aggregator/prebuilt/server.js`。
+需要本机有 node/npm、tar/gzip。脚本会先 `npm run build:node` 生成 bundle，再按 24.10 的 ipk 格式打包 —— 
+注意 **22.03 之后 ipk 不是 ar 归档**，而是 gzip tar：`./debian-binary` + `./data.tar.gz` + `./control.tar.gz`（这个顺序），
+用 `ar` 打出来的包 opkg 会报 `Malformed package file`。bundle 会同时存到 `openwrt/tvbox-aggregator/prebuilt/server.js`。
 
 **B. OpenWrt SDK / 固件源码树里编**
 

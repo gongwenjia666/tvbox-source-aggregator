@@ -1,6 +1,6 @@
 #!/bin/sh
 # 不依赖 OpenWrt SDK，直接在本机把项目打成可 opkg 安装的 ipk（主程序 + LuCI 界面两个包）
-# 依赖：node/npm（构建 bundle）、ar/tar/gzip（打包）
+# 依赖：node/npm（构建 bundle）、tar/gzip（打包）
 # 产物：dist/tvbox-aggregator_<ver>_all.ipk、dist/luci-app-tvbox-aggregator_<ver>_all.ipk
 
 set -e
@@ -48,7 +48,10 @@ pack_ipk() {
 
 	out="$ROOT/dist/${name}_${VERSION}_${ARCH}.ipk"
 	rm -f "$out"
-	ar rc "$out" "$with_work/debian-binary" "$with_work/control.tar.gz" "$with_work/data.tar.gz"
+	# OpenWrt 22.03+ / 24.10 的 ipk 不是 ar 归档，而是 gzip tar：
+	# ./debian-binary ./data.tar.gz ./control.tar.gz（这个顺序），opkg 只认这种
+	tar --owner=0 --group=0 --numeric-owner -czf "$out" \
+		-C "$with_work" ./debian-binary ./data.tar.gz ./control.tar.gz
 	echo "    -> $out"
 }
 
