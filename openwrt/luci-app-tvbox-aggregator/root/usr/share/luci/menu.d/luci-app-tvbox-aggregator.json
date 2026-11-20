@@ -1,0 +1,14 @@
+{
+	"admin/services/tvbox-aggregator": {
+		"title": "TVBox 聚合",
+		"order": 60,
+		"action": {
+			"type": "view",
+			"path": "tvbox-aggregator/overview"
+		},
+		"depends": {
+			"acl": [ "luci-app-tvbox-aggregator" ],
+			"fs": { "/usr/lib/tvbox-aggregator/server.js": "file" }
+		}
+	}
+}

@@ -26,6 +26,23 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono();
   const { storage, config } = deps;
 
+  // ─── CORS（供 OpenWrt 上的 LuCI 页面跨端口调用）─────────
+  app.use('*', async (c, next) => {
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Max-Age': '86400',
+    };
+    if (c.req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+    await next();
+    for (const [k, v] of Object.entries(corsHeaders)) {
+      c.res.headers.set(k, v);
+    }
+  });
+
   // ─── 主配置 ────────────────────────────────────────────
   app.get('/', async (c) => {
     const cached = await storage.get(KV_MERGED_CONFIG);

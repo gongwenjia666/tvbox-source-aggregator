@@ -7921,6 +7921,21 @@ async function pruneBlacklist(blacklist, currentConfig) {
 function createApp(deps) {
   const app = new Hono2();
   const { storage, config: config2 } = deps;
+  app.use("*", async (c, next) => {
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Access-Control-Max-Age": "86400"
+    };
+    if (c.req.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+    await next();
+    for (const [k, v] of Object.entries(corsHeaders)) {
+      c.res.headers.set(k, v);
+    }
+  });
   app.get("/", async (c) => {
     const cached = await storage.get(KV_MERGED_CONFIG);
     if (!cached) {

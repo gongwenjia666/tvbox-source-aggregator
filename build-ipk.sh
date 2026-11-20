@@ -1,67 +1,88 @@
 #!/bin/sh
-# 不依赖 OpenWrt SDK，直接在本机把项目打成可 opkg 安装的 ipk
+# 不依赖 OpenWrt SDK，直接在本机把项目打成可 opkg 安装的 ipk（主程序 + LuCI 界面两个包）
 # 依赖：node/npm（构建 bundle）、ar/tar/gzip（打包）
-# 产物：dist/tvbox-aggregator_<version>_all.ipk
+# 产物：dist/tvbox-aggregator_<ver>_all.ipk、dist/luci-app-tvbox-aggregator_<ver>_all.ipk
 
 set -e
 
 ROOT=$(cd "$(dirname "$0")" && pwd)
 PKG=tvbox-aggregator
+LUCI_PKG=luci-app-tvbox-aggregator
 PKG_FILES="$ROOT/openwrt/$PKG/files"
+LUCI_DIR="$ROOT/openwrt/$LUCI_PKG"
 PREBUILT="$ROOT/openwrt/$PKG/prebuilt/server.js"
 VERSION=$(node -p "require('$ROOT/package.json').version")
 ARCH=all
-OUT="$ROOT/dist/${PKG}_${VERSION}_${ARCH}.ipk"
 WORK="$ROOT/.ipk-build"
 
+mkdir -p "$ROOT/dist"
+
+pack_ipk() {
+	name="$1"; depends="$2"; desc="$3"; data_dir="$4"
+	with_work="$WORK/$name"
+	rm -rf "$with_work/control" "$with_work/debian-binary" "$with_work/control.tar.gz" "$with_work/data.tar.gz"
+	mkdir -p "$with_work/control"
+
+	size=$(du -sb "$data_dir" | cut -f1)
+
+	{
+		echo "Package: $name"
+		echo "Version: $VERSION"
+		echo "Depends: $depends"
+		echo "Section: net"
+		echo "Priority: optional"
+		echo "Architecture: $ARCH"
+		echo "Installed-Size: $size"
+		echo "Maintainer: gongwenjia <gongwenjia@foxmail.com>"
+		echo "Description: $desc"
+		echo "Source: https://gitee.com/gongwenjia/tvbox-source-aggregator"
+	} > "$with_work/control/control"
+
+	if [ -f "$with_work/conffiles" ]; then
+		cp "$WORK/$name/conffiles" "$with_work/control/conffiles"
+	fi
+
+	printf '2.0\n' > "$with_work/debian-binary"
+	tar --owner=0 --group=0 --numeric-owner -czf "$with_work/control.tar.gz" -C "$with_work/control" .
+	tar --owner=0 --group=0 --numeric-owner -czf "$with_work/data.tar.gz" -C "$data_dir" .
+
+	out="$ROOT/dist/${name}_${VERSION}_${ARCH}.ipk"
+	rm -f "$out"
+	ar rc "$out" "$with_work/debian-binary" "$with_work/control.tar.gz" "$with_work/data.tar.gz"
+	echo "    -> $out"
+}
+
 echo "==> 构建 node bundle"
-npm run build:node >/dev/null
+npm --prefix "$ROOT" run build:node >/dev/null
 cp "$ROOT/dist/server.js" "$PREBUILT"
 
-echo "==> 准备 ipk 目录结构"
+# ─── 主程序包 ─────────────────────────────────────────
+echo "==> 打包 $PKG"
+D="$WORK/$PKG/data"
+rm -rf "$WORK/$PKG" "$D"
+mkdir -p "$D/usr/lib/$PKG" "$D/etc/init.d" "$D/etc/config" "$D/etc/uci-defaults" "$D/lib/upgrade/keep.d"
+cp "$PREBUILT" "$D/usr/lib/$PKG/server.js"
+cp "$PKG_FILES/etc/init.d/$PKG" "$D/etc/init.d/$PKG"
+cp "$PKG_FILES/etc/config/$PKG" "$D/etc/config/$PKG"
+cp "$PKG_FILES/etc/uci-defaults/95-$PKG" "$D/etc/uci-defaults/95-$PKG"
+cp "$PKG_FILES/lib/upgrade/keep.d/$PKG" "$D/lib/upgrade/keep.d/$PKG"
+chmod 755 "$D/usr/lib/$PKG/server.js" "$D/etc/init.d/$PKG" "$D/etc/uci-defaults/95-$PKG"
+chmod 644 "$D/etc/config/$PKG" "$D/lib/upgrade/keep.d/$PKG"
+printf '/etc/config/%s\n' "$PKG" > "$WORK/$PKG/conffiles"
+pack_ipk "$PKG" "node" "TVBox 配置源聚合服务（OpenWrt / ImmortalWrt）；把多个订阅源合并为一个稳定地址，含定时刷新、测速、去重与管理后台。纯 JS，运行时依赖 node。" "$D"
+
+# ─── LuCI 界面包 ──────────────────────────────────────
+echo "==> 打包 $LUCI_PKG"
+D2="$WORK/$LUCI_PKG/data"
+rm -rf "$WORK/$LUCI_PKG" "$D2"
+mkdir -p "$D2/www/luci-static/resources/view/tvbox-aggregator" "$D2/usr/share/luci/menu.d" "$D2/usr/share/rpcd/acl.d"
+cp "$LUCI_DIR/htdocs/luci-static/resources/view/tvbox-aggregator/overview.js" \
+	"$D2/www/luci-static/resources/view/tvbox-aggregator/overview.js"
+cp "$LUCI_DIR/root/usr/share/luci/menu.d/$LUCI_PKG.json" "$D2/usr/share/luci/menu.d/$LUCI_PKG.json"
+cp "$LUCI_DIR/root/usr/share/rpcd/acl.d/$LUCI_PKG.json" "$D2/usr/share/rpcd/acl.d/$LUCI_PKG.json"
+chmod 644 "$D2/www/luci-static/resources/view/tvbox-aggregator/overview.js" \
+	"$D2/usr/share/luci/menu.d/$LUCI_PKG.json" "$D2/usr/share/rpcd/acl.d/$LUCI_PKG.json"
+pack_ipk "$LUCI_PKG" "luci-base, tvbox-aggregator" "TVBox 聚合服务的 LuCI 界面（状态查看、参数配置、手动触发聚合）。" "$D2"
+
 rm -rf "$WORK"
-mkdir -p "$WORK/control" "$WORK/data"
-
-mkdir -p "$WORK/data/usr/lib/$PKG" "$WORK/data/etc/init.d" "$WORK/data/etc/config" \
-	"$WORK/data/etc/uci-defaults" "$WORK/data/lib/upgrade/keep.d"
-cp "$PREBUILT" "$WORK/data/usr/lib/$PKG/server.js"
-cp "$PKG_FILES/etc/init.d/$PKG" "$WORK/data/etc/init.d/$PKG"
-cp "$PKG_FILES/etc/config/$PKG" "$WORK/data/etc/config/$PKG"
-cp "$PKG_FILES/etc/uci-defaults/95-$PKG" "$WORK/data/etc/uci-defaults/95-$PKG"
-cp "$PKG_FILES/lib/upgrade/keep.d/$PKG" "$WORK/data/lib/upgrade/keep.d/$PKG"
-chmod 644 "$WORK/data/lib/upgrade/keep.d/$PKG"
-chmod 755 "$WORK/data/usr/lib/$PKG/server.js" "$WORK/data/etc/init.d/$PKG" "$WORK/data/etc/uci-defaults/95-$PKG"
-chmod 644 "$WORK/data/etc/config/$PKG"
-
-SIZE=$(du -sb "$WORK/data" | cut -f1)
-
-cat > "$WORK/control/control" <<EOF
-Package: $PKG
-Version: $VERSION
-Depends: node
-Section: net
-Priority: optional
-Architecture: $ARCH
-Installed-Size: $SIZE
-Maintainer: gongwenjia <gongwenjia@foxmail.com>
-Description: TVBox 配置源聚合服务（OpenWrt / ImmortalWrt）
- 把多个 TVBox 订阅源聚合为一个稳定地址，内置定时刷新、测速、去重与管理后台。
- 纯 JS 实现，运行时依赖系统 node 包。
-Source: https://gitee.com/gongwenjia/tvbox-source-aggregator
-EOF
-
-cat > "$WORK/control/conffiles" <<EOF
-/etc/config/$PKG
-EOF
-
-printf '2.0\n' > "$WORK/debian-binary"
-
-echo "==> 打包 ar"
-tar --owner=0 --group=0 --numeric-owner -czf "$WORK/control.tar.gz" -C "$WORK/control" .
-tar --owner=0 --group=0 --numeric-owner -czf "$WORK/data.tar.gz" -C "$WORK/data" .
-
-rm -f "$OUT"
-ar rc "$OUT" "$WORK/debian-binary" "$WORK/control.tar.gz" "$WORK/data.tar.gz"
-rm -rf "$WORK"
-
-echo "==> 完成：$OUT"
+echo "==> 全部完成"

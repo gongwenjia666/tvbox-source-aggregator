@@ -1,0 +1,11 @@
+{
+	"luci-app-tvbox-aggregator": {
+		"description": "Grant access to TVBox aggregator configuration and service control",
+		"read": {
+			"uci": [ "tvbox-aggregator" ]
+		},
+		"write": {
+			"uci": [ "tvbox-aggregator" ]
+		}
+	}
+}

@@ -13,20 +13,22 @@
 
 ## 安装
 
+两个包：`tvbox-aggregator`（服务本体）+ `luci-app-tvbox-aggregator`（LuCI 界面，依赖前者）。
+
 ```sh
 # 1. 装 node 运行时（约 30MB+，装之前先看 /overlay 剩余空间）
 opkg update
 opkg install node
 
-# 2. 装聚合服务
-opkg install /tmp/tvbox-aggregator_2.0.0_all.ipk
+# 2. 两个 ipk 一起装（放同一目录，让 opkg 自己解析依赖）
+opkg install ./tvbox-aggregator_2.0.0_all.ipk ./luci-app-tvbox-aggregator_2.0.0_all.ipk
 
 # 3. 启动 / 开机自启
 /etc/init.d/tvbox-aggregator enable
 /etc/init.d/tvbox-aggregator start
 ```
 
-LuCI 里也可以：系统 → 软件包 → 上传软件包安装，装完在 系统 → 启动项 里启用 `tvbox-aggregator`。
+LuCI 里也可以：系统 → 软件包 → 上传软件包安装（两个都传），装完在 系统 → 启动项 里启用 `tvbox-aggregator`。
 
 首次安装会自动建 `/etc/tvbox-aggregator` 并把 `admin_token` 换成随机串，查看方式：
 
@@ -34,8 +36,18 @@ LuCI 里也可以：系统 → 软件包 → 上传软件包安装，装完在 �
 uci get tvbox-aggregator.main.admin_token
 ```
 
-访问 `http://<路由器IP>:5678/` 打开面板，`/admin` 进后台（token 传参或页面内填写）。
-订阅地址给 TVBox 用的是 `http://<路由器IP>:5678/`。
+## LuCI 界面
+
+装完 luci 包后，后台多出 **服务 → TVBox 聚合**：
+
+- **运行状态**：最近聚合时间、手动源 / 采集站源 / 直播源数量、合并后站点数、解析数、直播频道数，10 秒自动刷新
+- **立即聚合**：网页上直接触发一次抓取+测速，跑完弹提示（用 UCI 里的管理口令调 `/refresh`）
+- **参数配置**：启用开关、监听端口、数据目录、管理口令、刷新口令、定时 cron
+- **保存并应用**：写完 UCI 后通过 ubus 重启 `tvbox-aggregator` 服务，配置立刻生效
+- 另有「打开完整管理后台」直达 `:5678/admin`（源管理、黑白名单、测速、配置编辑器都在那边）
+
+> 为了这个页面，分支里给服务端加了跨端口 CORS（`Access-Control-Allow-Origin: *` + OPTIONS 预检 + 允许 `Authorization` 头）。
+> 因为 LuCI 页面在 80 端口、服务在 5678，不放开就没法读状态和触发 `/refresh`。只在局域网内网可达，介意的话可以改成固定 Origin。
 
 ## 配置（UCI）
 
@@ -65,7 +77,9 @@ uci commit tvbox-aggregator
 
 ```sh
 ./build-ipk.sh
-# 产物：dist/tvbox-aggregator_2.0.0_all.ipk
+# 产物：
+#   dist/tvbox-aggregator_2.0.0_all.ipk
+#   dist/luci-app-tvbox-aggregator_2.0.0_all.ipk
 ```
 
 需要本机有 node/npm、ar、tar。脚本会先 `npm run build:node` 生成 bundle，再按 ipk 的
@@ -75,8 +89,10 @@ uci commit tvbox-aggregator
 
 ```sh
 ln -s $(pwd)/openwrt/tvbox-aggregator ~/openwrt/package/tvbox-aggregator
+ln -s $(pwd)/openwrt/luci-app-tvbox-aggregator ~/openwrt/package/luci-app-tvbox-aggregator
 make package/tvbox-aggregator/compile V=s
-# 产物：bin/packages/<arch>/base/tvbox-aggregator_2.0.0_all.ipk
+make package/luci-app-tvbox-aggregator/compile V=s
+# 产物：bin/packages/<arch>/base/*.ipk
 ```
 
 ## 升级与卸载
