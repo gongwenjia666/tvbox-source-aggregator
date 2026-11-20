@@ -1,0 +1,15 @@
+#!/bin/sh
+
+# 安装后首次启动前的初始化：建数据目录、生成随机管理口令
+
+DATA_DIR=/etc/tvbox-aggregator
+mkdir -p "$DATA_DIR"
+
+CFG=/etc/config/tvbox-aggregator
+if [ -f "$CFG" ] && grep -q "option admin_token 'CHANGE_ME'" "$CFG" 2>/dev/null; then
+	TOKEN=$(tr -dc 'a-f0-9' </dev/urandom | head -c 24)
+	sed -i "s/option admin_token 'CHANGE_ME'/option admin_token '$TOKEN'/" "$CFG"
+	logger -t tvbox-aggregator "admin_token 已生成：$TOKEN"
+fi
+
+exit 0

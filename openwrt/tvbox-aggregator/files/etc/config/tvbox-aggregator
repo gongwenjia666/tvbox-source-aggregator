@@ -1,0 +1,15 @@
+
+
+config tvbox-aggregator 'main'
+	option enabled '1'
+	option port '5678'
+	option data_dir '/etc/tvbox-aggregator'
+	# 管理后台口令，首次安装时会自动生成一个随机值，可在 LuCI 或此处修改
+	option admin_token 'CHANGE_ME'
+	# 可选的刷新口令（/refresh 接口用），留空表示不校验
+	option refresh_token ''
+	option cron_schedule '0 5 * * *'
+	# 可选超时参数（毫秒），留空使用程序默认
+	option speed_timeout_ms ''
+	option site_timeout_ms ''
+	option fetch_timeout_ms ''

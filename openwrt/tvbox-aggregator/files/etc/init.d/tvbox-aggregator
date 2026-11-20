@@ -1,0 +1,64 @@
+#!/bin/sh /etc/rc.common
+
+# TVBox Source Aggregator —— OpenWrt procd 启动脚本
+# 适用于 ImmortalWrt / OpenWrt 24.10（opkg + ipk），aarch64 / arm / x86 均可（纯 JS，架构无关）
+
+USE_PROCD=1
+START=95
+STOP=05
+
+SERVER=/usr/lib/tvbox-aggregator/server.js
+NODE_BIN=/usr/bin/node
+
+start_service() {
+	config_load 'tvbox-aggregator'
+
+	local enabled port data_dir admin_token refresh_token cron_schedule timeouts
+	config_get_bool enabled 'main' 'enabled' 1
+	[ "$enabled" = 1 ] || return 0
+
+	config_get port 'main' 'port' '5678'
+	config_get data_dir 'main' 'data_dir' '/etc/tvbox-aggregator'
+	config_get admin_token 'main' 'admin_token' ''
+	config_get refresh_token 'main' 'refresh_token' ''
+	config_get cron_schedule 'main' 'cron_schedule' '0 5 * * *'
+	config_get speed_timeout 'main' 'speed_timeout_ms' ''
+	config_get site_timeout 'main' 'site_timeout_ms' ''
+	config_get fetch_timeout 'main' 'fetch_timeout_ms' ''
+
+	if [ ! -x "$NODE_BIN" ]; then
+		logger -t tvbox-aggregator "node 未安装，请先 opkg install node"
+		return 1
+	fi
+
+	mkdir -p "$data_dir"
+
+	procd_open_instance 'main'
+	procd_set_param command "$NODE_BIN" "$SERVER"
+	procd_set_param env \
+		PORT="$port" \
+		DATA_DIR="$data_dir" \
+		ADMIN_TOKEN="$admin_token" \
+		REFRESH_TOKEN="$refresh_token" \
+		CRON_SCHEDULE="$cron_schedule"
+	[ -n "$speed_timeout" ] && procd_append_param env SPEED_TIMEOUT_MS="$speed_timeout"
+	[ -n "$site_timeout" ]  && procd_append_param env SITE_TIMEOUT_MS="$site_timeout"
+	[ -n "$fetch_timeout" ] && procd_append_param env FETCH_TIMEOUT_MS="$fetch_timeout"
+
+	procd_set_param respawn 3600 5 5
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_set_param nice 10
+	procd_set_param file /etc/config/tvbox-aggregator
+	procd_close_instance
+
+	logger -t tvbox-aggregator "started on port $port, data dir $data_dir"
+}
+
+service_triggers() {
+	procd_add_reload_trigger 'tvbox-aggregator'
+}
+
+stop_service() {
+	logger -t tvbox-aggregator "stopped"
+}
