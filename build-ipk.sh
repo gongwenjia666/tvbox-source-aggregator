@@ -20,8 +20,9 @@ mkdir -p "$ROOT/dist"
 # 例：v2026.11.20_1，同日再构建递增 _2、_3…，跨日重置为 _1
 # 序号 = 当天已有 tag 数 + 当天已产出包数 + 1（tag 计数兼容 CI 发布习惯）
 DATE=$(TZ=Asia/Shanghai date +%Y.%m.%d)
-SEQ=$(( $(git -C "$ROOT" tag -l "v${DATE}_*" 2>/dev/null | wc -l) \
-     + $(ls "$ROOT/dist"/*_v${DATE}_*.ipk 2>/dev/null | wc -l) + 1 ))
+TAG_SEQ=$(git -C "$ROOT" tag -l "v${DATE}_*" 2>/dev/null | sort -u | wc -l)
+DIST_SEQ=$(ls "$ROOT/dist" 2>/dev/null | grep -o "v${DATE}_[0-9]*" | sort -u | wc -l)
+SEQ=$(( TAG_SEQ + DIST_SEQ + 1 ))
 VERSION="v${DATE}_${SEQ}"
 # 兼容旧版：允许外部用 VERSION=xxx 覆盖
 VERSION=${VERSION_OVERRIDE:-$VERSION}

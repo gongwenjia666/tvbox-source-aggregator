@@ -91,7 +91,6 @@ return view.extend({
 			stateHint.textContent = run ? (uci.get('tvbox-aggregator', 'main', 'port') || '5678') : _('未监听');
 			btnEnable.textContent = en ? _('关闭开机自启') : _('开启开机自启');
 		}
-		setState(running, enabled);
 
 		function busy(fn) {
 			return function (ev) {
@@ -132,6 +131,8 @@ return view.extend({
 				return enabled ? callServiceDisable(SERVICE) : callServiceEnable(SERVICE);
 			})
 		}, enabled ? _('关闭开机自启') : _('开启开机自启'));
+
+		setState(running, enabled);
 
 		var controlBox = E('div', { 'class': 'cbi-section' }, [
 			E('h3', {}, _('服务控制')),
