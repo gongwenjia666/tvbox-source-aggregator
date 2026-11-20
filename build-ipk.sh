@@ -11,11 +11,21 @@ LUCI_PKG=luci-app-tvbox-aggregator
 PKG_FILES="$ROOT/openwrt/$PKG/files"
 LUCI_DIR="$ROOT/openwrt/$LUCI_PKG"
 PREBUILT="$ROOT/openwrt/$PKG/prebuilt/server.js"
-VERSION=$(node -p "require('$ROOT/package.json').version")
 ARCH=all
 WORK="$ROOT/.ipk-build"
 
 mkdir -p "$ROOT/dist"
+
+# ─── 版本号：与 TvPower 一致 —— v<北京时间日期>_<当日序号> ───────
+# 例：v2026.11.20_1，同日再构建递增 _2、_3…，跨日重置为 _1
+# 序号 = 当天已有 tag 数 + 当天已产出包数 + 1（tag 计数兼容 CI 发布习惯）
+DATE=$(TZ=Asia/Shanghai date +%Y.%m.%d)
+SEQ=$(( $(git -C "$ROOT" tag -l "v${DATE}_*" 2>/dev/null | wc -l) \
+     + $(ls "$ROOT/dist"/*_v${DATE}_*.ipk 2>/dev/null | wc -l) + 1 ))
+VERSION="v${DATE}_${SEQ}"
+# 兼容旧版：允许外部用 VERSION=xxx 覆盖
+VERSION=${VERSION_OVERRIDE:-$VERSION}
+echo "==> 版本：$VERSION"
 
 pack_ipk() {
 	name="$1"; depends="$2"; desc="$3"; data_dir="$4"

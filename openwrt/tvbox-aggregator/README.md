@@ -11,6 +11,15 @@
 - 存储：默认落到 JSON 文件（`/etc/tvbox-aggregator/tvbox-data.json`）。
   没有打包 `better-sqlite3`（native 模块，交叉编译很麻烦），程序检测不到会自动降级到 JSON，功能一致。
 
+## 版本号规则
+
+与 TvPower 项目统一：**`v<北京时间日期>_<当日序号>`**，例如 `v2026.11.20_1`。
+
+- 同日再打一次包自动变成 `_2`、`_3`…，跨日重置为 `_1`
+- 序号 = 当天已有的 `v日期_*` git tag 数 + 当天已产出的包数 + 1，CI 和本地构建都不会撞号
+- ipk 的 `Version` 字段、文件名、Release tag 全部用这同一个字符串
+- 也可以用 `VERSION_OVERRIDE=v2026.11.20_9 ./build-ipk.sh` 手动指定
+
 ## 安装
 
 两个包：`tvbox-aggregator`（服务本体）+ `luci-app-tvbox-aggregator`（LuCI 界面，依赖前者）。
@@ -21,7 +30,7 @@ opkg update
 opkg install node
 
 # 2. 两个 ipk 一起装（放同一目录，让 opkg 自己解析依赖）
-opkg install ./tvbox-aggregator_2.0.0_all.ipk ./luci-app-tvbox-aggregator_2.0.0_all.ipk
+opkg install ./tvbox-aggregator_v2026.11.20_1_all.ipk ./luci-app-tvbox-aggregator_v2026.11.20_1_all.ipk
 
 # 3. 启动 / 开机自启
 /etc/init.d/tvbox-aggregator enable
@@ -78,8 +87,8 @@ uci commit tvbox-aggregator
 ```sh
 ./build-ipk.sh
 # 产物：
-#   dist/tvbox-aggregator_2.0.0_all.ipk
-#   dist/luci-app-tvbox-aggregator_2.0.0_all.ipk
+#   dist/tvbox-aggregator_v2026.11.20_1_all.ipk
+#   dist/luci-app-tvbox-aggregator_v2026.11.20_1_all.ipk
 ```
 
 需要本机有 node/npm、tar/gzip。脚本会先 `npm run build:node` 生成 bundle，再按 24.10 的 ipk 格式打包 —— 

@@ -8,7 +8,9 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=tvbox-aggregator
-PKG_VERSION:=2.0.0
+# 版本号与 TvPower 一致：v<北京时间日期>_<当日序号>（手动出包由 build-ipk.sh 计算，
+# SDK 内只能取日期部分；需要精确序号时用 make PKG_VERSION=v2026.11.20_2 ...）
+PKG_VERSION:=$(or $(VERSION_NAME),v$(shell TZ=Asia/Shanghai date +%Y.%m.%d)_1)
 PKG_RELEASE:=1
 
 PKG_LICENSE:=MIT
