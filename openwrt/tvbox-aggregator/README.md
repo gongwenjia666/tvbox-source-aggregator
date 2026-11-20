@@ -30,7 +30,7 @@ opkg update
 opkg install node
 
 # 2. 两个 ipk 一起装（放同一目录，让 opkg 自己解析依赖）
-opkg install ./tvbox-aggregator_v2026.11.20_1_all.ipk ./luci-app-tvbox-aggregator_v2026.11.20_1_all.ipk
+opkg install ./tvbox-aggregator_v2026.11.20_2_all.ipk ./luci-app-tvbox-aggregator_v2026.11.20_2_all.ipk
 
 # 3. 启动 / 开机自启
 /etc/init.d/tvbox-aggregator enable
@@ -49,6 +49,7 @@ uci get tvbox-aggregator.main.admin_token
 
 装完 luci 包后，后台多出 **服务 → TVBox 聚合**：
 
+- **服务控制**：显示运行中 / 已停止，支持启动、停止、重启、开关开机自启（走 ubus 调 procd，不用 SSH）
 - **运行状态**：最近聚合时间、手动源 / 采集站源 / 直播源数量、合并后站点数、解析数、直播频道数，10 秒自动刷新
 - **立即聚合**：网页上直接触发一次抓取+测速，跑完弹提示（用 UCI 里的管理口令调 `/refresh`）
 - **参数配置**：启用开关、监听端口、数据目录、管理口令、刷新口令、定时 cron
@@ -87,8 +88,8 @@ uci commit tvbox-aggregator
 ```sh
 ./build-ipk.sh
 # 产物：
-#   dist/tvbox-aggregator_v2026.11.20_1_all.ipk
-#   dist/luci-app-tvbox-aggregator_v2026.11.20_1_all.ipk
+#   dist/tvbox-aggregator_v2026.11.20_2_all.ipk
+#   dist/luci-app-tvbox-aggregator_v2026.11.20_2_all.ipk
 ```
 
 需要本机有 node/npm、tar/gzip。脚本会先 `npm run build:node` 生成 bundle，再按 24.10 的 ipk 格式打包 —— 

@@ -2,10 +2,19 @@
 	"luci-app-tvbox-aggregator": {
 		"description": "Grant access to TVBox aggregator configuration and service control",
 		"read": {
-			"uci": [ "tvbox-aggregator" ]
+			"uci": [ "tvbox-aggregator" ],
+			"ubus": {
+				"service": [ "list" ]
+			},
+			"file": {
+				"/etc/rc.d/S95tvbox-aggregator": [ "read" ]
+			}
 		},
 		"write": {
-			"uci": [ "tvbox-aggregator" ]
+			"uci": [ "tvbox-aggregator" ],
+			"ubus": {
+				"service": [ "start", "stop", "restart", "enable", "disable" ]
+			}
 		}
 	}
 }
