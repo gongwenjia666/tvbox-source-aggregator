@@ -21,8 +21,34 @@ export const sharedStyles = `
   --blue-dim:#4da6ff33;
   --text:#c8d6e5;
   --text-dim:#5a6d82;
+  --text-bright:#fff;
   --mono:'JetBrains Mono',monospace;
   --sans:'Outfit',sans-serif;
+}
+
+[data-theme="light"]{
+  --bg:#f4f6f9;
+  --surface:#ffffff;
+  --surface-2:#eef1f5;
+  --border:#d4dae3;
+  --border-glow:#b8c2d0;
+  --green:#008c63;
+  --green-dim:#008c6320;
+  --green-glow:#008c6340;
+  --amber:#b87a10;
+  --amber-dim:#b87a1020;
+  --red:#d02040;
+  --red-dim:#d0204020;
+  --blue:#2d7cd6;
+  --blue-dim:#2d7cd620;
+  --text:#2c3e50;
+  --text-dim:#6b7d8f;
+  --text-bright:#1a202c;
+}
+
+[data-theme="light"] body::before,
+[data-theme="light"] body::after{
+  opacity:0;
 }
 
 html{font-size:16px}
@@ -104,7 +130,7 @@ body::before{
   font-size:2rem;
   font-weight:700;
   letter-spacing:-0.02em;
-  color:#fff;
+  color:var(--text-bright);
   line-height:1.2;
 }
 
@@ -154,6 +180,24 @@ body::before{
   color:var(--text);
 }
 
+.theme-toggle{
+  font-family:var(--mono);
+  font-size:0.65rem;
+  font-weight:500;
+  padding:4px 10px;
+  border:1px solid var(--border);
+  border-radius:4px;
+  background:transparent;
+  color:var(--text-dim);
+  cursor:pointer;
+  transition:all 0.2s;
+  line-height:1;
+}
+.theme-toggle:hover{
+  border-color:var(--text-dim);
+  color:var(--text);
+}
+
 /* Login overlay */
 .login-overlay{
   position:fixed;
@@ -179,7 +223,7 @@ body::before{
   font-family:var(--sans);
   font-size:1.4rem;
   font-weight:700;
-  color:#fff;
+  color:var(--text-bright);
   margin-bottom:8px;
 }
 
@@ -200,7 +244,7 @@ body::before{
   background:var(--bg);
   border:1px solid var(--border);
   border-radius:4px;
-  color:#fff;
+  color:var(--text-bright);
   outline:none;
   margin-bottom:16px;
   transition:border-color 0.2s;
@@ -333,7 +377,7 @@ body::before{
   background:var(--surface);
   border:1px solid var(--border);
   border-radius:4px;
-  color:#fff;
+  color:var(--text-bright);
   outline:none;
   transition:border-color 0.2s;
 }
@@ -430,7 +474,7 @@ body::before{
 .source-name{
   font-family:var(--sans);
   font-size:0.85rem;
-  color:#fff;
+  color:var(--text-bright);
   font-weight:500;
   margin-bottom:2px;
   white-space:nowrap;
@@ -464,7 +508,7 @@ body::before{
   background:var(--bg);
   border:1px solid var(--border);
   border-radius:4px;
-  color:#fff;
+  color:var(--text-bright);
   outline:none;
   transition:border-color 0.2s;
 }

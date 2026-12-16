@@ -57,7 +57,7 @@ ${sharedStyles}
   background:var(--bg);
   border:1px solid var(--border);
   border-radius:4px;
-  color:#fff;
+  color:var(--text-bright);
   outline:none;
   transition:border-color 0.2s;
 }
@@ -73,7 +73,7 @@ ${sharedStyles}
   background:var(--bg);
   border:1px solid var(--border);
   border-radius:4px;
-  color:#fff;
+  color:var(--text-bright);
   resize:vertical;
   outline:none;
 }
@@ -90,7 +90,7 @@ ${sharedStyles}
   background:var(--bg);
   border:1px solid var(--border);
   border-radius:4px;
-  color:#fff;
+  color:var(--text-bright);
   resize:vertical;
   margin-bottom:8px;
 }
@@ -106,8 +106,60 @@ ${sharedStyles}
   background:var(--bg);
   border:1px solid var(--border);
   border-radius:4px;
-  color:#fff;
+  color:var(--text-bright);
   resize:vertical;
+}
+
+/* Source health dot in list items */
+.source-health-dot{
+  width:8px;height:8px;
+  border-radius:50%;
+  flex-shrink:0;
+  position:relative;
+  cursor:default;
+}
+
+.source-health-dot.ok{
+  background:var(--green);
+  box-shadow:0 0 4px var(--green-glow);
+}
+
+.source-health-dot.warn{
+  background:var(--amber);
+  box-shadow:0 0 4px var(--amber-dim);
+}
+
+.source-health-dot.error{
+  background:var(--red);
+  box-shadow:0 0 4px var(--red-dim);
+}
+
+.source-health-dot.unknown{
+  background:var(--text-dim);
+}
+
+.source-health-dot::after{
+  content:attr(data-tooltip);
+  position:absolute;
+  left:50%;
+  bottom:calc(100% + 8px);
+  transform:translateX(-50%);
+  padding:6px 10px;
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  border-radius:4px;
+  font-family:var(--mono);
+  font-size:0.6rem;
+  color:var(--text);
+  white-space:nowrap;
+  pointer-events:none;
+  opacity:0;
+  transition:opacity 0.2s;
+  z-index:10;
+}
+
+.source-health-dot:hover::after{
+  opacity:1;
 }
 
 @media(max-width:560px){
@@ -116,6 +168,7 @@ ${sharedStyles}
   .tab{padding:12px 14px;font-size:0.65rem}
 }
 </style>
+<script>(function(){var t=localStorage.getItem('theme')||'dark';document.documentElement.setAttribute('data-theme',t)})()</script>
 </head>
 <body style="opacity:0">
 
@@ -135,7 +188,10 @@ ${sharedStyles}
   <header class="header">
     <div class="header-top">
       <div class="header-label" data-i18n="headerLabel">Admin Console</div>
-      <button class="lang-toggle" id="langToggle" onclick="doToggleLang()">中文</button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()">☀️</button>
+        <button class="lang-toggle" id="langToggle" onclick="doToggleLang()">中文</button>
+      </div>
     </div>
     <h1 class="header-title">Source <span>Manager</span></h1>
     <nav class="header-nav">
@@ -265,6 +321,18 @@ ${sharedStyles}
     </div>
 
     <div class="section">
+      <div class="section-title" data-i18n="speedTestToggle">Site Speed Test</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" id="speedTestCheck" onchange="saveSpeedTest()" checked>
+          <span data-i18n="speedTestLabel">Enable site speed test and unreachable filtering</span>
+        </label>
+        <span class="status-text" id="speedTestStatus" style="font-family:var(--mono);font-size:0.75rem"></span>
+      </div>
+      <div style="margin-top:6px;font-size:0.8rem;color:var(--text-secondary)" data-i18n="speedTestDesc">When disabled, all sites are kept without testing reachability</div>
+    </div>
+
+    <div class="section">
       <div class="section-title" data-i18n="nameTransform">Name Transform</div>
       <div class="nt-grid">
         <div>
@@ -341,9 +409,12 @@ const translations = {
     ntPrefixPh:'e.g. 【RioTV】', ntSuffixPh:'e.g.  · Curated',
     ntPromoReplacePh:'e.g. Premium', ntExtraPatternsPh:'e.g. sponsor[：:]\\\\S+',
     cronInterval:'Aggregation Schedule',
+    speedTestToggle:'Site Speed Test', speedTestLabel:'Enable site speed test and unreachable filtering', speedTestDesc:'When disabled, all sites are kept without testing reachability',
     cronEvery1h:'Every 1 hour', cronEvery3h:'Every 3 hours', cronEvery6h:'Every 6 hours',
     cronEvery12h:'Every 12 hours', cronEveryDay:'Once a day',
     save:'Save', saving:'Saving...', saved:'Saved', saveFailed:'Save failed',
+    noHealthData:'No data yet', healthFails:'Fails',
+    healthLastOk:'Last OK',
     footer:'TVBox Source Aggregator &middot; Admin Console',
   },
   zh: {
@@ -386,9 +457,12 @@ const translations = {
     ntPrefixPh:'如 【RioTV】', ntSuffixPh:'如  · 精选',
     ntPromoReplacePh:'如 精选推荐', ntExtraPatternsPh:'如 sponsor[：:]\\\\S+',
     cronInterval:'聚合频率',
+    speedTestToggle:'站点测速', speedTestLabel:'启用站点测速与不可达剔除', speedTestDesc:'关闭后保留所有站点，不进行可达性检测',
     cronEvery1h:'每 1 小时', cronEvery3h:'每 3 小时', cronEvery6h:'每 6 小时',
     cronEvery12h:'每 12 小时', cronEveryDay:'每天一次',
     save:'保存', saving:'保存中...', saved:'已保存', saveFailed:'保存失败',
+    noHealthData:'暂无数据', healthFails:'失败',
+    healthLastOk:'最后成功',
     footer:'TVBox 源聚合器 &middot; 管理控制台',
   }
 };
@@ -414,14 +488,30 @@ function switchTab(tab) {
   });
 }
 
+// --- Source health ---
+let healthMap = {};
+
+async function loadSourceHealth() {
+  try {
+    const res = await fetch('/source-status');
+    const records = await res.json();
+    healthMap = {};
+    records.forEach(r => { healthMap[r.url] = r; });
+  } catch {
+    healthMap = {};
+  }
+}
+
 // --- Load data ---
-function loadAll() {
+async function loadAll() {
+  await loadSourceHealth();
   loadSources();
   loadMacCMS();
   loadLives();
   loadStatus();
   loadNameTransform();
   loadCronInterval();
+  loadSpeedTest();
 }
 
 async function loadStatus() {
@@ -460,8 +550,17 @@ async function loadSources() {
       return;
     }
 
-    list.innerHTML = sources.map(s => \`
-      <div class="source-item">
+    list.innerHTML = sources.map(s => {
+      const h = healthMap[s.url];
+      const level = !h ? 'unknown'
+        : h.consecutiveFailures >= 5 ? 'error'
+        : h.consecutiveFailures >= 3 ? 'warn' : 'ok';
+      const tip = !h ? t('noHealthData')
+        : h.latestStatus + ' | ' + t('healthFails') + ': ' + h.consecutiveFailures +
+          (h.lastSuccessTime ? ' | ' + t('healthLastOk') + ': ' + new Date(h.lastSuccessTime).toLocaleString() : '');
+
+      return \`<div class="source-item">
+        <span class="source-health-dot \${level}" data-tooltip="\${esc(tip)}"></span>
         <div class="source-info">
           <div class="source-name">\${esc(s.name || 'Unnamed')}\${s.configKey ? ' 🔑' : ''}</div>
           <div class="source-url">\${esc(s.url)}</div>
@@ -469,8 +568,8 @@ async function loadSources() {
         <div class="source-actions">
           <button class="btn btn-sm btn-danger" onclick="removeSource('\${esc(s.url)}')">\${t('remove')}</button>
         </div>
-      </div>
-    \`).join('');
+      </div>\`;
+    }).join('');
   } catch {
     list.innerHTML = '<div class="empty">' + t('failedLoad') + '</div>';
   }
@@ -853,6 +952,44 @@ async function saveCronInterval() {
   setTimeout(() => { status.textContent = ''; }, 3000);
 }
 
+// --- Speed Test Toggle ---
+async function loadSpeedTest() {
+  try {
+    const res = await auth.authFetch('/admin/speed-test');
+    if (res.ok) {
+      const d = await res.json();
+      $('speedTestCheck').checked = d.enabled;
+    }
+  } catch {}
+}
+
+async function saveSpeedTest() {
+  const status = $('speedTestStatus');
+  const enabled = $('speedTestCheck').checked;
+  status.textContent = '';
+
+  try {
+    const res = await auth.authFetch('/admin/speed-test', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled })
+    });
+    if (res.ok) {
+      status.textContent = t('saved');
+      status.className = 'status-text success';
+    } else {
+      const d = await res.json();
+      status.textContent = d.error || t('saveFailed');
+      status.className = 'status-text error';
+    }
+  } catch {
+    status.textContent = t('networkError');
+    status.className = 'status-text error';
+  }
+
+  setTimeout(() => { status.textContent = ''; }, 3000);
+}
+
 // --- Refresh ---
 async function triggerRefresh() {
   const btn = $('refreshBtn');
@@ -878,6 +1015,7 @@ async function triggerRefresh() {
   }, 3000);
 }
 
+applyTheme(getTheme());
 applyLang(translations, getLang());
 </script>
 </body>
