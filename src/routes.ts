@@ -883,7 +883,8 @@ export function createApp(deps: AppDeps): Hono {
 
 function verifyAdmin(request: Request, config: AppConfig): boolean {
   const token = config.adminToken;
-  if (!token) return false;
+  // 空口令或模板默认值一律拒绝，避免 uci-defaults 未执行时后台变成公开弱口令
+  if (!token || token === 'CHANGE_ME') return false;
   const auth = request.headers.get('Authorization');
   return auth === `Bearer ${token}`;
 }

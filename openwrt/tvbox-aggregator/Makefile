@@ -24,7 +24,7 @@ define Package/tvbox-aggregator
   CATEGORY:=Network
   TITLE:=TVBox 配置源聚合服务
   URL:=https://gitee.com/gongwenjia/tvbox-source-aggregator
-  DEPENDS:=+node
+  DEPENDS:=+node115
   PKGARCH:=all
 endef
 
@@ -56,6 +56,23 @@ endef
 
 define Package/tvbox-aggregator/conffiles
 /etc/config/tvbox-aggregator
+endef
+
+define Package/tvbox-aggregator/postinst
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+/etc/init.d/tvbox-aggregator enable 2>/dev/null
+/etc/init.d/tvbox-aggregator restart 2>/dev/null
+rm -rf /tmp/luci-indexcache /tmp/luci-modulecache 2>/dev/null
+exit 0
+endef
+
+define Package/tvbox-aggregator/prerm
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+/etc/init.d/tvbox-aggregator stop 2>/dev/null
+/etc/init.d/tvbox-aggregator disable 2>/dev/null
+exit 0
 endef
 
 $(eval $(call BuildPackage,tvbox-aggregator))

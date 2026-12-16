@@ -8605,7 +8605,7 @@ function createApp(deps) {
 }
 function verifyAdmin(request, config2) {
   const token = config2.adminToken;
-  if (!token) return false;
+  if (!token || token === "CHANGE_ME") return false;
   const auth = request.headers.get("Authorization");
   return auth === `Bearer ${token}`;
 }

@@ -27,8 +27,17 @@ start_service() {
 	config_get fetch_timeout 'main' 'fetch_timeout_ms' ''
 
 	if [ ! -x "$NODE_BIN" ]; then
-		logger -t tvbox-aggregator "node 未安装，请先 opkg install node"
+		logger -t tvbox-aggregator "node 未安装，请先 opkg install node115"
 		return 1
+	fi
+
+	# 口令兜底：为空或仍是模板默认值时，当场生成并写回 UCI，
+	# 避免 uci-defaults 没跑到就留下 CHANGE_ME 这个公开的弱口令
+	if [ -z "$admin_token" ] || [ "$admin_token" = "CHANGE_ME" ]; then
+		admin_token=$(tr -dc 'a-f0-9' </dev/urandom | head -c 24)
+		uci -q set "tvbox-aggregator.main.admin_token=$admin_token"
+		uci -q commit tvbox-aggregator
+		logger -t tvbox-aggregator "admin 口令缺失或为默认值，已生成新口令：$admin_token"
 	fi
 
 	mkdir -p "$data_dir"

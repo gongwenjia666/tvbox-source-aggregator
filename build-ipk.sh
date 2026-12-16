@@ -53,6 +53,14 @@ pack_ipk() {
 		cp "$WORK/$name/conffiles" "$with_work/control/conffiles"
 	fi
 
+	if [ -f "$with_work/postinst" ]; then
+		cp "$with_work/postinst" "$with_work/control/postinst"
+	fi
+	if [ -f "$with_work/prerm" ]; then
+		cp "$with_work/prerm" "$with_work/control/prerm"
+	fi
+	chmod 755 "$with_work/control/postinst" "$with_work/control/prerm" 2>/dev/null || true
+
 	printf '2.0\n' > "$with_work/debian-binary"
 	tar --owner=0 --group=0 --numeric-owner -czf "$with_work/control.tar.gz" -C "$with_work/control" .
 	tar --owner=0 --group=0 --numeric-owner -czf "$with_work/data.tar.gz" -C "$data_dir" .
@@ -83,7 +91,29 @@ cp "$PKG_FILES/lib/upgrade/keep.d/$PKG" "$D/lib/upgrade/keep.d/$PKG"
 chmod 755 "$D/usr/lib/$PKG/server.js" "$D/etc/init.d/$PKG" "$D/etc/uci-defaults/95-$PKG"
 chmod 644 "$D/etc/config/$PKG" "$D/lib/upgrade/keep.d/$PKG"
 printf '/etc/config/%s\n' "$PKG" > "$WORK/$PKG/conffiles"
-pack_ipk "$PKG" "node" "TVBox 配置源聚合服务（OpenWrt / ImmortalWrt）；把多个订阅源合并为一个稳定地址，含定时刷新、测速、去重与管理后台。纯 JS，运行时依赖 node。" "$D"
+cat > "$WORK/$PKG/postinst" <<'POSTINST'
+#!/bin/sh
+# opkg 安装/升级后自动启用并启动服务（SDK 构建阶段跳过）
+[ -n "$IPKG_INSTROOT" ] && exit 0
+
+/etc/init.d/tvbox-aggregator enable 2>/dev/null
+/etc/init.d/tvbox-aggregator restart 2>/dev/null
+rm -rf /tmp/luci-indexcache /tmp/luci-modulecache 2>/dev/null
+
+TOKEN=$(uci -q get tvbox-aggregator.main.admin_token)
+logger -t tvbox-aggregator "installed; admin 口令：$TOKEN（http://<路由器IP>:5678/admin）"
+exit 0
+POSTINST
+
+cat > "$WORK/$PKG/prerm" <<'PRERM'
+#!/bin/sh
+[ -n "$IPKG_INSTROOT" ] && exit 0
+/etc/init.d/tvbox-aggregator stop 2>/dev/null
+/etc/init.d/tvbox-aggregator disable 2>/dev/null
+exit 0
+PRERM
+
+pack_ipk "$PKG" "node115" "TVBox 配置源聚合服务（OpenWrt / ImmortalWrt）；把多个订阅源合并为一个稳定地址，含定时刷新、测速、去重与管理后台。纯 JS，运行时依赖 node115（=node 20）。" "$D"
 
 # ─── LuCI 界面包 ──────────────────────────────────────
 echo "==> 打包 $LUCI_PKG"
