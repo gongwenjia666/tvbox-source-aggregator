@@ -13,3 +13,5 @@ config tvbox-aggregator 'main'
 	option speed_timeout_ms ''
 	option site_timeout_ms ''
 	option fetch_timeout_ms ''
+	# 测速并发上限，默认 10；路由器上不建议超过 20
+	option speedtest_concurrency ''

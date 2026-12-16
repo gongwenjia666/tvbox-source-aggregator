@@ -25,6 +25,7 @@ start_service() {
 	config_get speed_timeout 'main' 'speed_timeout_ms' ''
 	config_get site_timeout 'main' 'site_timeout_ms' ''
 	config_get fetch_timeout 'main' 'fetch_timeout_ms' ''
+	config_get speedtest_concurrency 'main' 'speedtest_concurrency' ''
 
 	if [ ! -x "$NODE_BIN" ]; then
 		logger -t tvbox-aggregator "node 未安装，请先 opkg install node115"
@@ -53,6 +54,7 @@ start_service() {
 	[ -n "$speed_timeout" ] && procd_append_param env SPEED_TIMEOUT_MS="$speed_timeout"
 	[ -n "$site_timeout" ]  && procd_append_param env SITE_TIMEOUT_MS="$site_timeout"
 	[ -n "$fetch_timeout" ] && procd_append_param env FETCH_TIMEOUT_MS="$fetch_timeout"
+	[ -n "$speedtest_concurrency" ] && procd_append_param env SPEEDTEST_CONCURRENCY="$speedtest_concurrency"
 
 	procd_set_param respawn 3600 5 5
 	procd_set_param stdout 1

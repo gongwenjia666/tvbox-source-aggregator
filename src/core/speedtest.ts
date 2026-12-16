@@ -3,6 +3,33 @@
 import { TVBOX_UA } from './config';
 import type { TVBoxSite } from './types';
 
+/**
+ * 测速并发上限
+ * 路由器（如 MT7981）同时开上百个连接会造成 CPU 尖峰、被源站限流，
+ * 大批站点还会被误判为「不可达」。默认 10，可用 SPEEDTEST_CONCURRENCY 覆盖。
+ */
+const SPEEDTEST_CONCURRENCY = (() => {
+  const n = parseInt(process.env.SPEEDTEST_CONCURRENCY || '', 10);
+  if (Number.isFinite(n) && n > 0) return Math.min(n, 50);
+  return 10;
+})();
+
+/** 有上限的并发执行器，保持结果顺序 */
+async function mapWithLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let cursor = 0;
+  const workerCount = Math.max(1, Math.min(limit, items.length));
+  const workers = Array.from({ length: workerCount }, async () => {
+    for (;;) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      out[index] = await fn(items[index]);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
 export interface SpeedResult {
   key: string;
   speedMs: number | null; // null = 不可达或超时
@@ -59,20 +86,21 @@ export async function batchSiteSpeedTest(
 
   if (tasks.length === 0) return new Map();
 
-  console.log(`[speedtest] Testing ${tasks.length} sites concurrently...`);
+  console.log(`[speedtest] Testing ${tasks.length} sites, concurrency=${SPEEDTEST_CONCURRENCY}...`);
 
-  const results = await Promise.allSettled(
-    tasks.map(async ({ key, url }) => {
-      const speedMs = await httpSpeedTest(url, timeoutMs);
-      return { key, speedMs };
-    }),
-  );
+  const results = await mapWithLimit(tasks, SPEEDTEST_CONCURRENCY, async ({ key, url }) => {
+    let speedMs: number | null = null;
+    try {
+      speedMs = await httpSpeedTest(url, timeoutMs);
+    } catch {
+      speedMs = null;
+    }
+    return { key, speedMs };
+  });
 
   const speedMap = new Map<string, number | null>();
-  for (const result of results) {
-    if (result.status === 'fulfilled') {
-      speedMap.set(result.value.key, result.value.speedMs);
-    }
+  for (const r of results) {
+    speedMap.set(r.key, r.speedMs);
   }
 
   const passed = [...speedMap.values()].filter((v) => v !== null).length;

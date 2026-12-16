@@ -205,6 +205,18 @@ export function parseConfigJson(text: string): TVBoxConfig | null {
     parsed = tryParseJson(stripped);
   }
 
+  // 再兜一层：TVBox 生态里大量配置带尾逗号（[1,2,] / {"a":1,}），
+  // 官方客户端用宽松解析器能吃下，严格 JSON.parse 会直接报错
+  if (!parsed) {
+    parsed = tryParseJson(stripTrailingCommas(stripJsonComments(cleaned)));
+  }
+
+  // 最后兜一层：字符串里混进裸换行/制表符（配置手改常见），JSON.parse 会报
+  // Invalid control character，这里把不可见控制字符转义后再试一次
+  if (!parsed) {
+    parsed = tryParseJson(escapeControlChars(stripTrailingCommas(stripJsonComments(cleaned))));
+  }
+
   if (!parsed) return null;
 
   // 宽松校验：只要是对象就接受（有些配置只有 spider + sites，有些只有 lives）
@@ -301,6 +313,96 @@ function stripJsonComments(text: string): string {
       const newline = text.indexOf('\n', i);
       if (newline === -1) break;
       i = newline - 1; // for 循环会 +1
+      continue;
+    }
+
+    result += ch;
+  }
+
+  return result;
+}
+
+/**
+ * 去掉 JSON 里的尾逗号（字符串内部不动）
+ * 例如 [1,2,] -> [1,2]，{"a":1,} -> {"a":1}
+ */
+function stripTrailingCommas(text: string): string {
+  let result = '';
+  let inString = false;
+  let escape = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+
+    if (escape) {
+      result += ch;
+      escape = false;
+      continue;
+    }
+
+    if (ch === '\\' && inString) {
+      result += ch;
+      escape = true;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = !inString;
+      result += ch;
+      continue;
+    }
+
+    if (!inString && ch === ',') {
+      // 向后跳过空白，看下一个有效字符是不是 } 或 ]
+      let j = i + 1;
+      while (j < text.length && /\s/.test(text[j])) j++;
+      if (text[j] === '}' || text[j] === ']') {
+        continue; // 丢弃这个逗号
+      }
+    }
+
+    result += ch;
+  }
+
+  return result;
+}
+
+/**
+ * 转义 JSON 字符串内部的裸控制字符（\n \r \t 等）
+ * 例如 "name": "第一行<换行>第二行" 这种手改坏了的配置
+ */
+function escapeControlChars(text: string): string {
+  let result = '';
+  let inString = false;
+  let escape = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const code = text.charCodeAt(i);
+
+    if (escape) {
+      result += ch;
+      escape = false;
+      continue;
+    }
+
+    if (ch === '\\' && inString) {
+      result += ch;
+      escape = true;
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = !inString;
+      result += ch;
+      continue;
+    }
+
+    if (inString && code < 0x20) {
+      if (ch === '\n') result += '\\n';
+      else if (ch === '\r') result += '\\r';
+      else if (ch === '\t') result += '\\t';
+      else result += '\\u' + code.toString(16).padStart(4, '0');
       continue;
     }
 

@@ -1377,7 +1377,33 @@ var init_json_file = __esm({
       }
       async put(key, value) {
         this.data[key] = value;
-        (0, import_fs2.writeFileSync)(this.filePath, JSON.stringify(this.data, null, 2));
+        this.writeAtomic(JSON.stringify(this.data, null, 2));
+      }
+      /**
+       * 原子落盘：写临时文件 → fsync → rename 覆盖
+       * 路由器上直接 writeFileSync 遇到掉电会留下半截 JSON，重启后数据全丢
+       */
+      writeAtomic(content) {
+        const tmp = `${this.filePath}.tmp`;
+        (0, import_fs2.writeFileSync)(tmp, content);
+        try {
+          const fd = (0, import_fs2.openSync)(tmp, "r+");
+          try {
+            (0, import_fs2.fsyncSync)(fd);
+          } finally {
+            (0, import_fs2.closeSync)(fd);
+          }
+        } catch {
+        }
+        try {
+          (0, import_fs2.renameSync)(tmp, this.filePath);
+        } catch (err) {
+          try {
+            (0, import_fs2.unlinkSync)(tmp);
+          } catch {
+          }
+          throw err;
+        }
       }
     };
   }
@@ -4399,6 +4425,12 @@ function parseConfigJson(text) {
     const stripped = stripJsonComments(cleaned);
     parsed = tryParseJson(stripped);
   }
+  if (!parsed) {
+    parsed = tryParseJson(stripTrailingCommas(stripJsonComments(cleaned)));
+  }
+  if (!parsed) {
+    parsed = tryParseJson(escapeControlChars(stripTrailingCommas(stripJsonComments(cleaned))));
+  }
   if (!parsed) return null;
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
   return parsed;
@@ -4467,6 +4499,71 @@ function stripJsonComments(text) {
       const newline = text.indexOf("\n", i);
       if (newline === -1) break;
       i = newline - 1;
+      continue;
+    }
+    result += ch;
+  }
+  return result;
+}
+function stripTrailingCommas(text) {
+  let result = "";
+  let inString = false;
+  let escape = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (escape) {
+      result += ch;
+      escape = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      result += ch;
+      escape = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      result += ch;
+      continue;
+    }
+    if (!inString && ch === ",") {
+      let j = i + 1;
+      while (j < text.length && /\s/.test(text[j])) j++;
+      if (text[j] === "}" || text[j] === "]") {
+        continue;
+      }
+    }
+    result += ch;
+  }
+  return result;
+}
+function escapeControlChars(text) {
+  let result = "";
+  let inString = false;
+  let escape = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const code = text.charCodeAt(i);
+    if (escape) {
+      result += ch;
+      escape = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      result += ch;
+      escape = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      result += ch;
+      continue;
+    }
+    if (inString && code < 32) {
+      if (ch === "\n") result += "\\n";
+      else if (ch === "\r") result += "\\r";
+      else if (ch === "	") result += "\\t";
+      else result += "\\u" + code.toString(16).padStart(4, "0");
       continue;
     }
     result += ch;
@@ -8979,6 +9076,25 @@ function cleanLocalRefs(config2) {
 }
 
 // src/core/speedtest.ts
+var SPEEDTEST_CONCURRENCY = (() => {
+  const n = parseInt(process.env.SPEEDTEST_CONCURRENCY || "", 10);
+  if (Number.isFinite(n) && n > 0) return Math.min(n, 50);
+  return 10;
+})();
+async function mapWithLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let cursor = 0;
+  const workerCount = Math.max(1, Math.min(limit, items.length));
+  const workers = Array.from({ length: workerCount }, async () => {
+    for (; ; ) {
+      const index = cursor++;
+      if (index >= items.length) return;
+      out[index] = await fn(items[index]);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
 async function httpSpeedTest(url, timeoutMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -9007,18 +9123,19 @@ async function batchSiteSpeedTest(sites, timeoutMs) {
     }
   }
   if (tasks.length === 0) return /* @__PURE__ */ new Map();
-  console.log(`[speedtest] Testing ${tasks.length} sites concurrently...`);
-  const results = await Promise.allSettled(
-    tasks.map(async ({ key, url }) => {
-      const speedMs = await httpSpeedTest(url, timeoutMs);
-      return { key, speedMs };
-    })
-  );
-  const speedMap = /* @__PURE__ */ new Map();
-  for (const result of results) {
-    if (result.status === "fulfilled") {
-      speedMap.set(result.value.key, result.value.speedMs);
+  console.log(`[speedtest] Testing ${tasks.length} sites, concurrency=${SPEEDTEST_CONCURRENCY}...`);
+  const results = await mapWithLimit(tasks, SPEEDTEST_CONCURRENCY, async ({ key, url }) => {
+    let speedMs = null;
+    try {
+      speedMs = await httpSpeedTest(url, timeoutMs);
+    } catch {
+      speedMs = null;
     }
+    return { key, speedMs };
+  });
+  const speedMap = /* @__PURE__ */ new Map();
+  for (const r of results) {
+    speedMap.set(r.key, r.speedMs);
   }
   const passed = [...speedMap.values()].filter((v) => v !== null).length;
   console.log(`[speedtest] ${passed}/${speedMap.size} sites reachable`);
